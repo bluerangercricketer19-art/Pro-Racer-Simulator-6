@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <title>Pro Racer Simulator</title>
+    <style>
+        :root { --neon-blue: #00f2ff; --neon-pink: #ff00de; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: #050505; color: #fff; overflow: hidden; touch-action: none; }
+        
+        /* UI Overlay Styling */
+        .screen { position: absolute; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; z-index: 10; background: radial-gradient(circle, #1a1a1a 0%, #000 100%); }
+        .panel { background: rgba(20, 20, 20, 0.95); padding: 30px; border-radius: 15px; border: 2px solid var(--neon-blue); text-align: center; min-width: 350px; box-shadow: 0 0 20px var(--neon-blue); }
+        
+        h1 { font-size: 3rem; margin-bottom: 20px; font-style: italic; color: var(--neon-blue); text-shadow: 2px 2px #000, 0 0 15px var(--neon-blue); }
+        .btn { background: var(--neon-blue); border: none; padding: 12px 25px; margin: 8px; font-weight: bold; cursor: pointer; border-radius: 5px; color: #000; text-transform: uppercase; transition: 0.3s; }
+        .btn:hover { background: var(--neon-pink); color: #fff; }
+        .btn-secondary { background: #444; color: #fff; }
+
+        /* HUD */
+        #hud { position: absolute; top: 15px; left: 15px; z-index: 5; display: none; pointer-events: none; line-height: 1.5; }
+        .stat-box { background: rgba(0,0,0,0.6); padding: 5px 15px; border-left: 4px solid var(--neon-blue); margin-bottom: 5px; font-weight: bold; }
+
+        /* Mobile Controls */
+        #controls { position: absolute; bottom: 30px; width: 100%; display: none; justify-content: space-between; padding: 0 50px; z-index: 20; }
+        .touch-zone { width: 100px; height: 100px; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.3); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: white; }
+
+        canvas { display: block; width: 100vw; height: 100vh; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="lobby" class="screen">
+        <div class="panel">
+            <h1>PRO RACER SIM</h1>
+            <p style="margin-bottom:15px;">WELCOME, DRIVER</p>
+            <div id="car-display" style="font-size: 1.2rem; color: var(--neon-pink); margin-bottom: 20px;">Current Car: <span id="car-name">GT-Interceptor</span></div>
+            <button class="btn" onclick="showScreen('level-select')">Race Now</button><br>
+            <button class="btn btn-secondary" onclick="showScreen('garage')">Garage</button>
+            <button class="btn btn-secondary" onclick="showScreen('settings')">Settings</button>
+        </div>
+    </div>
+
+    <div id="level-select" class="screen hidden">
+        <div class="panel">
+            <h2>SELECT ROUTE</h2>
+            <button class="btn" onclick="setMap('City Sunset', 1.0)">City Sunset</button>
+            <button class="btn" onclick="setMap('Neon Desert', 1.5)">Neon Desert (Hard)</button><br>
+            <button class="btn btn-secondary" onclick="showScreen('lobby')">Back</button>
+        </div>
+    </div>
+
+    <div id="settings" class="screen hidden">
+        <div class="panel">
+            <h2>SETTINGS</h2>
+            <p>Difficulty: <button class="btn btn-secondary" id="diff-toggle" onclick="toggleDiff()">NORMAL</button></p>
+            <p>Visuals: <button class="btn btn-secondary" onclick="alert('Graphics Optimized for Mobile')">ULTRA MOBILE</button></p>
+            <button class="btn" onclick="showScreen('lobby')">Save & Exit</button>
+        </div>
+    </div>
+
+    <div id="garage" class="screen hidden">
+        <div class="panel">
+            <h2>GARAGE</h2>
+            <button class="btn" onclick="pickCar('GT-Interceptor', '#00f2ff')">Blue Interceptor</button>
+            <button class="btn" onclick="pickCar('Red Menace', '#ff0000')">Red Menace</button>
+            <button class="btn" onclick="pickCar('Ghost', '#ffffff')">White Ghost</button><br>
+            <button class="btn btn-secondary" onclick="showScreen('lobby')">Back</button>
+        </div>
+    </div>
+
+    <div id="hud">
+        <div class="stat-box">SPEED: <span id="ui-speed">0</span> KM/H</div>
+        <div class="stat-box">TRACK: <span id="ui-map">City</span></div>
+        <div class="stat-box">RANK: <span id="ui-rank">1</span>/10</div>
+    </div>
+
+    <div id="controls">
+        <div class="touch-zone" id="left-btn">◀</div>
+        <div class="touch-zone" id="right-btn">▶</div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let gameState = 'lobby';
+        let difficulty = 1;
+        let selectedColor = '#00f2ff';
+        let currentMapName = 'City Sunset';
+        
+        // Player State
+        let player = { x: 0, z: 0, speed: 0, maxSpeed: 250, accel: 0.8, drag: 0.98 };
+        let opponents = [];
+        let road = [];
+        let trackLength = 0;
